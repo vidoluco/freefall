@@ -26,7 +26,7 @@ from .. import accounts
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
 from .chatgpt import ProcessTransport, Transport, child_env
 
-THOUGHT_LEVELS = ("low", "medium", "high", "xhigh")
+THOUGHT_LEVELS = ("low", "medium", "high")
 SIGN_IN_HINT = "Run `agy login` in Terminal and sign in with your Google account."
 INSTALL_HINT = "Freefall could not find a trusted Antigravity CLI (agy). Install agy and run `agy login`."
 PREAMBLE = (

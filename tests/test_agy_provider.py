@@ -120,7 +120,7 @@ def test_spec_and_keys(monkeypatch):
     monkeypatch.setattr(agy.accounts, "find", lambda _cli: "/test/agy")
     p = get_provider("agy:", Config())
     assert p.name == "agy:low" and p.agy_bin == "/test/agy" and p.coordinate_space == "norm1000"
-    assert get_provider("antigravity:xhigh", Config()).name == "agy:xhigh"
+    assert get_provider("antigravity:high", Config()).name == "agy:high"
     with pytest.raises(ValueError, match="thinking level"):
         get_provider("agy:gpt-5", Config())
     assert _key_vendor("agy:") is None and _key_vendor("antigravity:high") is None
