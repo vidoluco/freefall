@@ -152,7 +152,7 @@ import Testing
         // Anthropic does not let other apps route requests through a Claude plan.
         #expect(AgentCLI.claude.route == .manual("Anthropic"))
         #expect(AgentCLI.codex.route == .provider(ChatGPTPlan.providerName))
-        #expect(AgentCLI.antigravity.route == .manual("Gemini"))
+        #expect(AgentCLI.antigravity.route == .provider("Antigravity"))
         for cli in AgentCLI.allCases {
             if case .provider(let p) = cli.route { #expect(BrainLaunch.providers.contains { $0.name == p }) }
             if case .manual(let p) = cli.route { #expect(BrainLaunch.provider(named: p).keyAccount != nil) }

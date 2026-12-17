@@ -52,8 +52,7 @@ public enum AgentCLI: String, CaseIterable, Sendable {
         // Claude Free, Pro, Max or Ultra plan, so a signed-in Claude Code
         // leads to the Anthropic API key instead (docs/onboarding.md).
         case .claude: return .manual("Anthropic")
-        // No Antigravity route yet; Gemini with a key is the nearest one.
-        case .antigravity: return .manual("Gemini")
+        case .antigravity: return .provider("Antigravity")
         }
     }
 
@@ -62,7 +61,7 @@ public enum AgentCLI: String, CaseIterable, Sendable {
         switch self {
         case .codex: return "Your ChatGPT plan through the Codex CLI. No API key."
         case .claude: return "Anthropic lets only its own apps use a Claude plan. Add an Anthropic API key instead."
-        case .antigravity: return "Freefall cannot use Antigravity yet. A Gemini API key works today."
+        case .antigravity: return "Your Google AI plan through the Antigravity CLI. No API key."
         }
     }
 
@@ -71,7 +70,7 @@ public enum AgentCLI: String, CaseIterable, Sendable {
         switch self {
         case .codex: return "Use ChatGPT"
         case .claude: return "Add Anthropic key"
-        case .antigravity: return "Add Gemini key"
+        case .antigravity: return "Use Antigravity"
         }
     }
 
