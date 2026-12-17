@@ -40,9 +40,11 @@ import Testing
     }
 
     @Test func noRequestForAProviderWithoutKey() async {
-        var sent = 0
-        let v = await KeyCheck.check(provider: "Demo", key: "k") { _ in sent += 1; return 200 }
-        #expect(v == .unreachable && sent == 0)
+        for provider in ["Demo", "GitHub Copilot"] {
+            var sent = 0
+            let v = await KeyCheck.check(provider: provider, key: "k") { _ in sent += 1; return 200 }
+            #expect(v == .unreachable && sent == 0)
+        }
     }
 
     // MARK: A custom base URL (a gateway): the key goes where the brain sends it.

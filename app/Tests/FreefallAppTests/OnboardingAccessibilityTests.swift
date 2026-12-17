@@ -45,6 +45,7 @@ func onboardingState() -> AppState {
     let s = AppState(store: store)
     s.keyIsSaved = { _ in false }
     s.chatgptSignIn = .chatgpt  // no `codex` process in tests
+    s.copilot = .init(signIn: .missing)  // no brain or Copilot process in tests
     s.agentAccounts = [.codex: .signedIn, .claude: .missing, .antigravity: .missing]  // no CLI runs in tests
     s.speechModel = ""
     s.provider = "OpenAI"
@@ -78,6 +79,7 @@ func spoken(_ step: OnboardingStep, _ state: AppState) async -> [OBAccessibility
 /// What each screen must give VoiceOver, controls and text.
 let expectedLabels: [OnboardingStep: [String]] = [
     .agent: ["Step 1 of 3: Agent", "Pick your agent", "Signed in on this Mac", "Use ChatGPT", "Check again",
+             "GitHub Copilot", "Use GitHub Copilot", "Check GitHub Copilot again", "Install Copilot CLI",
              "Configure manually", "Just looking? Use the Demo model", "Skip", "Continue"],
     .share: ["Step 1 of 3: Agent, what is sent", "What is sent, and to whom", "Freefall sends your screen",
              "Share: Whole screen", "Share: Private mode: one app", "Back", "I understand"],

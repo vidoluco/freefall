@@ -46,6 +46,9 @@ enum OnboardingRender {
         return s
     }
 
+    static let copilotPreview = GitHubCopilot.Catalog(signIn: .signedIn, login: "example",
+        models: [.init(id: "vision-a", name: "Vision A"), .init(id: "vision-b", name: "Vision B")])
+
     static let shots: [Shot] = [
         Shot(name: "1-agent", step: .agent) { s in
             s.agentAccounts = accounts([.codex, .claude, .antigravity])
@@ -64,6 +67,30 @@ enum OnboardingRender {
         },
         Shot(name: "1-agent-checking", step: .agent) { s in
             s.agentAccounts = Dictionary(uniqueKeysWithValues: AgentCLI.allCases.map { ($0, AgentAccount.checking) })
+        },
+        Shot(name: "1-agent-copilot-available", step: .agent, manualOpen: false) { s in
+            s.copilot = copilotPreview
+        },
+        Shot(name: "1-agent-copilot", step: .agent, manualOpen: false) { s in
+            s.copilot = copilotPreview
+            s.provider = GitHubCopilot.providerName
+            s.model = "vision-b"
+        },
+        Shot(name: "1-agent-copilot-signed-out", step: .agent, manualOpen: false) { s in
+            s.copilot = .init(signIn: .signedOut)
+        },
+        Shot(name: "1-agent-copilot-missing", step: .agent, manualOpen: false) { s in
+            s.copilot = .init(signIn: .missing)
+        },
+        Shot(name: "1-agent-copilot-unknown", step: .agent, manualOpen: false) { s in
+            s.copilot = .init(signIn: .unknown)
+        },
+        Shot(name: "1-agent-copilot-checking", step: .agent, manualOpen: false) { s in
+            s.copilot = .init(signIn: .checking)
+        },
+        Shot(name: "1-share-copilot", step: .share) { s in
+            s.provider = GitHubCopilot.providerName
+            s.model = "vision-b"
         },
         Shot(name: "1-share", step: .share),
         Shot(name: "1-share-private", step: .share) { s in s.captureMode = .app; s.privateApp = "Safari" },
@@ -89,6 +116,7 @@ enum OnboardingRender {
         s.provider = "OpenAI"
         s.model = "gpt-6-luna"
         s.chatgptSignIn = .missing
+        s.copilot = .init(signIn: .missing)
         s.agentAccounts = accounts([])
         s.speechModel = ""
         s.captureMode = .screen

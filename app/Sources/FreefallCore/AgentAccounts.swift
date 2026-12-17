@@ -128,9 +128,10 @@ public enum CLIProbe {
 
     /// nil when it could not start or ran past `timeout` (its whole process
     /// group is then stopped). `onStart` gets the process id (tests).
+    /// With `mergeStderr` false, only stdout is captured; stderr goes to /dev/null.
     public static func run(_ executable: String, _ arguments: [String], environment: [String: String],
                            directory: String, timeout: TimeInterval, limit: Int = 64 * 1024,
-                           onStart: (pid_t) -> Void = { _ in }) -> Result? {
+                           mergeStderr: Bool = true, onStart: (pid_t) -> Void = { _ in }) -> Result? {
         var fds: [Int32] = [-1, -1]
         guard pipe(&fds) == 0 else { return nil }
         let (readEnd, writeEnd) = (fds[0], fds[1])
@@ -140,7 +141,11 @@ public enum CLIProbe {
         defer { posix_spawn_file_actions_destroy(&actions) }
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
         posix_spawn_file_actions_adddup2(&actions, writeEnd, 1)
-        posix_spawn_file_actions_adddup2(&actions, writeEnd, 2)
+        if mergeStderr {
+            posix_spawn_file_actions_adddup2(&actions, writeEnd, 2)
+        } else {
+            posix_spawn_file_actions_addopen(&actions, 2, "/dev/null", O_WRONLY, 0)
+        }
         posix_spawn_file_actions_addchdir_np(&actions, directory)
 
         var attr: posix_spawnattr_t?

@@ -111,7 +111,7 @@ flowchart LR
 
 - **Native macOS app.** A menu-bar app with push to talk (hold the talk shortcut, ⌃Space by default), an on-screen companion that shows where it is about to act, and four input modes: Dry-run, Background (works inside another app while your pointer stays put), Drive, and Guide (explains, points and draws, never acts). See [The macOS app](#the-macos-app).
 - **Spoken replies, off by default.** Answers are written on screen. Turn on Speak replies (Settings > Voice) and every reply is spoken as it arrives, on your Mac with no key and no network. An OpenAI voice is optional. The talk shortcut (⌃Space by default) or Esc stops it at once.
-- **Any model.** One `vendor:model` string picks the planner: OpenAI, Anthropic, Gemini, OpenRouter, Ollama, LM Studio, vLLM or any OpenAI-compatible server. Or your ChatGPT or Google AI plan, with no API key, through the Codex or Antigravity CLI you already signed in with. No vendor SDKs; every adapter is a thin HTTP client.
+- **Any model.** One `vendor:model` string picks the planner: OpenAI, Anthropic, Gemini, OpenRouter, Ollama, LM Studio, vLLM or any OpenAI-compatible server. Or your ChatGPT, Google AI or GitHub Copilot plan, with no API key, through the Codex, Antigravity or Copilot CLI you already signed in with. No vendor SDKs; every adapter is a thin HTTP client.
 - **Continuous screen.** ScreenCaptureKit capture that only sends changed frames, downscaled and timestamped. Retina and multi-display aware. Hide any app from capture with `--exclude-app <bundle id>`.
 - **Voice in.** Live microphone or a WAV file. Partial transcripts are checked while you speak, and the agent starts as soon as the request is complete.
 - **Voice that stays on your Mac.** `--stt whisper-local` (Settings > Voice > "Voice stays on this Mac") turns speech into text on a local Whisper server on 127.0.0.1; other hosts, redirects and proxies are refused. See [Voice that stays on your Mac](#voice-that-stays-on-your-mac).
@@ -354,6 +354,13 @@ Run `freefall serve` with the app connected and the MCP server drives the app th
 | `ollama:<model>`, `lmstudio:<model>`, `vllm:<model>`, `openai-compatible:<model>` | local or self-hosted servers |
 | `chatgpt:` or `chatgpt:<model>` | your ChatGPT plan, no API key: runs the Codex CLI you installed and signed in with (`codex login`), locked down (no shell, apps, web search or MCP servers, read-only, ephemeral) to one tool that returns command lines. In the app: Settings > Models > Use my ChatGPT plan |
 | `agy:` or `agy:<low\|medium\|high>` | your Google AI plan, no API key: keeps one `agy acp` running (the Antigravity CLI you signed in with, `agy login`) and sends each turn's request and screenshot to a fresh session. Any tool call or permission request stops the turn. The part after `agy:` is the thinking level (default `low`). In the app: Settings > Models > Antigravity |
+| `github-copilot:<model>` | GitHub Copilot through the [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli) on macOS or Linux. Run `copilot login`, then choose GitHub Copilot during setup or in Settings > Models. Pick a model from the menu; Freefall does not select one for you. |
+
+Freefall uses the local **Copilot CLI** sign-in, not your Git author or the active `gh` account. Check the displayed login before sending screenshots. After switching accounts in Copilot CLI, click **Check again** to refresh the model list. Freefall keeps your selection but never substitutes another model if it becomes unavailable.
+
+`freefall copilot-status` checks sign-in. `freefall models --provider github-copilot --vision` lists the account and eligible model IDs without sending a prompt or screenshot. Use one of the listed specs with `freefall run --provider github-copilot:<model> --decider local --text "Open Safari"`. This uses Copilot requests on your plan, not GitHub Models or an API key. If the check reports `unknown`, update Copilot CLI (native stdio protocol v3 required).
+
+Freefall starts a fresh Copilot CLI for each turn and checks that its tool list is empty before sending your task and screenshots. The CLI receives images inline and uses a temporary session directory, removed when the turn ends. Freefall disables the cross-session store and does not read the CLI’s credentials. GitHub’s service retention and your organization’s policies still apply.
 
 Decision models (`--decider`): `openai:gpt-6-luna` (OpenAI Decisions API), `structured:<provider string>` (JSON answers from any provider above), `jev` (TypeSafe), `jev:openrouter:typesafe/jev-1.14` (Jev through OpenRouter's Decisions API, same OpenRouter key as the planner), `nemotron` (NVIDIA Nemotron 3.5 Decision 8B on your own vLLM or SGLang server, no key, text only: frames are not sent, the safety gate keeps its offline check as a floor, a malformed or empty reply asks instead of running, and Live mode's `check` tool and MCP `decide` do not work; `FREEFALL_NEMOTRON_BASE_URL`, default `http://127.0.0.1:8000/v1`), `local` (offline heuristics, used when no key is set).
 
@@ -452,7 +459,7 @@ While Freefall runs, it streams your screen to the model you pick, like other sc
 
 | Who gets it | What | How often |
 |---|---|---|
-| Your model (OpenRouter, OpenAI, Anthropic, Google, DeepSeek) | Newest frame, task, accessibility text, your notes for the app in use | Once per planning turn |
+| Your model (OpenRouter, OpenAI, Anthropic, Google, DeepSeek, GitHub Copilot) | Newest frame, task, accessibility text, your notes for the app in use | Once per planning turn |
 | Live model (Google by default, or OpenAI) | Voice and screen | While Live is on: about 1 frame a second while you talk |
 | DeepSeek, if it is your model, no OpenAI key is saved and no speech model on this Mac is selected | Push-to-talk audio | Per push to talk |
 | OpenAI, if its key is saved | Push-to-talk audio, unless a speech model on this Mac is selected; the action and frame for the safety check | Per push to talk; per click or typed text |

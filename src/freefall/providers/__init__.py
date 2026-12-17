@@ -34,6 +34,7 @@ VENDORS: dict[str, str] = {
     "codex": "chatgpt",
     "agy": "agy",
     "antigravity": "agy",
+    "github-copilot": "github_copilot",
     "fake": "fake",
 }
 

@@ -116,6 +116,14 @@ import Testing
         #expect(CLIProbe.run(root + "/missing", [], environment: [:], directory: root, timeout: 1) == nil)
     }
 
+    @Test func stdoutOnlyCaptureDiscardsDiagnosticsAndPreservesExitCode() throws {
+        try fake("status", "printf 'signed-'; printf 'diagnostic\\n' >&2; printf 'in\\n'; exit 7")
+        let result = CLIProbe.run(bin + "/status", [], environment: [:], directory: root,
+                                  timeout: 5, mergeStderr: false)
+        #expect(result?.exitCode == 7)
+        #expect(result?.output == "signed-in\n")
+    }
+
     @Test func theChildGetsNoKeysAndATrustedPath() throws {
         // Signed in only when no API key reached it and PATH has no relative folder.
         try fake("claude", #"[ -z "$ANTHROPIC_API_KEY$OPENAI_API_KEY" ] || exit 3; case ":$PATH:" in *:.:*) exit 4;; esac; echo '{"loggedIn":true}'"#)

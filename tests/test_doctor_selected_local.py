@@ -51,6 +51,19 @@ def _doctor(monkeypatch, capsys, tmp_path, provider: str, handler) -> str:
     return capsys.readouterr().out
 
 
+@pytest.mark.parametrize("signed_in", [True, False])
+def test_doctor_checks_copilot_login_even_with_an_unrelated_key(monkeypatch, capsys, tmp_path, signed_in):
+    from freefall.providers import github_copilot
+
+    async def status():
+        return "signed-in" if signed_in else "signed-out"
+
+    monkeypatch.setattr(github_copilot, "status", status)
+    out = _doctor(monkeypatch, capsys, tmp_path, "github-copilot:vision", lambda _: httpx.Response(404))
+    assert ("run copilot login" in out) is not signed_in
+    assert "GITHUB_COPILOT_API_KEY" not in out
+
+
 def _only(vendor: str, response):
     """A handler where only `vendor`'s port gives `response`; the others answer with a model list."""
 

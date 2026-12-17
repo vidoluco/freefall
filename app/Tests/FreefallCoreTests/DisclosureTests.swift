@@ -119,6 +119,44 @@ import Testing
                                                                           openAIKey: false)) == "Screen → OpenAI")
     }
 
+    @Test func copilotNamesTheDestinationWithoutAnAPIKey() {
+        #expect(Disclosure.company(vendor: "github-copilot") == "GitHub Copilot")
+        for model in ["gpt-4.1", "claude-sonnet-4"] {
+            let recipients = Disclosure.recipients(provider: "GitHub Copilot", model: model,
+                                                   liveProvider: nil, openAIKey: false)
+            #expect(recipients == ["GitHub Copilot"])
+            #expect(Disclosure.firstRun(provider: "GitHub Copilot", model: model, liveProvider: "gemini-live:x",
+                                        liveOn: false, openAIKey: false)
+                .contains("Spoken requests arrive as text, not audio."))
+            #expect(Disclosure.indicator(capture: .screen, targetApp: nil, recipients: recipients)
+                == "Sending your screen and app text to GitHub Copilot")
+            #expect(Disclosure.menuBarTitle(capture: .screen, targetApp: nil, recipients: recipients)
+                == "Screen → GitHub Copilot")
+            #expect(Disclosure.notesRecipient(provider: "GitHub Copilot", model: model, localBaseURL: nil)
+                == "GitHub Copilot")
+        }
+        #expect(Disclosure.recipients(provider: "GitHub Copilot", liveProvider: "gemini-live:x", openAIKey: true)
+            == ["GitHub Copilot", "Google", "OpenAI"])
+        #expect(Disclosure.firstRun(provider: "GitHub Copilot", model: nil, liveProvider: "gemini-live:x",
+                                    liveOn: false, openAIKey: false, voiceLocal: true, memoryOn: true)
+            == "Freefall sends your screen and the text of the app you are using to GitHub Copilot, while it is running. Your voice stays on this Mac. "
+                + Disclosure.memorySent)
+    }
+
+    @Test func copilotRequiresConsentEvenAfterAcceptingOpenAI() {
+        var consent = Disclosure.Consent(accepted: ["OpenAI"])
+        let recipients = Disclosure.recipients(provider: "GitHub Copilot", model: "gpt-4.1",
+                                               liveProvider: nil, openAIKey: false)
+        #expect(!consent.covers(recipients))
+        #expect(consent.unaccepted(recipients) == ["GitHub Copilot"])
+        #expect(Disclosure.newRecipientsLine(consent.unaccepted(recipients))
+            == "New since you last agreed: GitHub Copilot.")
+        consent.accept(recipients)
+        let restored = Disclosure.Consent.load(stored: consent.stored, legacyAccepted: false, legacyRecipients: { [] })
+        #expect(restored.covers(recipients))
+        #expect(restored.covers(["OpenAI"]))
+    }
+
     /// Picking DeepSeek (planner, and push to talk when no OpenAI key is
     /// saved) adds DeepSeek: nothing goes there until the user agrees to a
     /// disclosure that names it.

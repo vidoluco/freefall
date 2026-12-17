@@ -11,6 +11,7 @@ public enum Disclosure {
         case "openrouter": return "OpenRouter"
         case "openai", "openai-realtime", "realtime": return "OpenAI"
         case "chatgpt", "codex": return "OpenAI"  // ChatGPT plan: screenshots go to OpenAI through the Codex CLI
+        case "github-copilot": return "GitHub Copilot"
         case "anthropic": return "Anthropic"
         case "gemini", "gemini-live", "gemini-computer-use": return "Google"
         case "agy", "antigravity": return "Google"  // Antigravity plan: screenshots go to Google through agy
@@ -138,6 +139,12 @@ public enum Disclosure {
             let base = "Freefall reads your screen, your voice and the text of the app you are using on this Mac only, while it is running."
             return memoryOn ? base + " " + memoryLocal : base
         }
+        if !voiceLocal, let planner = recipients.first, planner.hasPrefix("GitHub Copilot") {
+            let others = Array(recipients.dropFirst())
+            var text = "Freefall sends your screen, app text and requests to \(planner). Spoken requests arrive as text, not audio."
+            if !others.isEmpty { text += " Voice and safety features may also send data to \(list(others))." }
+            return memoryOn ? text + " " + memorySent : text
+        }
         let base = voiceLocal
             ? "Freefall sends your screen and the text of the app you are using to \(list(recipients)), while it is running. Your voice stays on this Mac."
             : "Freefall sends your screen, your voice and the text of the app you are using to \(list(recipients)), while it is running."
@@ -246,6 +253,12 @@ public enum Disclosure {
         switch capture {
         case .screen:
             if recipients.isEmpty { return "Your screen, voice and app text stay on this Mac" }
+            if !voiceLocal, let planner = recipients.first, planner.hasPrefix("GitHub Copilot") {
+                let others = Array(recipients.dropFirst())
+                let extra = others.isEmpty ? "" : "; voice and safety: \(list(others))"
+                return active ? "Sending your screen and app text to \(planner)\(extra)"
+                    : "Shared with \(planner) when you ask: your screen and app text\(extra)"
+            }
             if voiceLocal {
                 return active ? "Sending your screen and app text to \(list(recipients))\(stays)"
                     : "Shared with \(list(recipients)) when you ask: your screen and app text\(stays)"

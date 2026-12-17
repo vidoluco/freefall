@@ -28,7 +28,9 @@ extension OnboardingView {
     /// with no key and a signed-in account keeps it folded: the account comes first.
     var showManual: Bool {
         let manual = Self.manualProviders.contains { $0.value == state.provider }
-        return manualOpen ?? (signedInCLIs.isEmpty && !checkingAccounts || manual && hasKey)
+        return manualOpen ?? (signedInCLIs.isEmpty && !checkingAccounts
+                              && state.copilot.signIn != .signedIn && state.provider != GitHubCopilot.providerName
+                              || manual && hasKey)
     }
 
     /// Who receives data with this provider, from the same rule as the
@@ -57,6 +59,7 @@ extension OnboardingView {
     @ViewBuilder var agentStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             signedInSection
+            copilotSection
             manualSection
             if state.provider == "Demo" {
                 HStack(spacing: 10) {
@@ -93,9 +96,10 @@ extension OnboardingView {
                 }
                 .obLabel("Looking for agents signed in on this Mac")
             } else if signedInCLIs.isEmpty {
-                Text("No signed-in agent found on this Mac. Set one up below.")
-                    .font(.callout).foregroundStyle(OB.ink2)
-                    .obLabel("No signed-in agent found on this Mac. Set one up below.")
+                let note = state.copilot.signIn == .signedIn
+                    ? "Copilot is signed in below. No other signed-in agent found."
+                    : "No signed-in agent found on this Mac. Set one up below."
+                Text(note).font(.callout).foregroundStyle(OB.ink2).obLabel(note)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(signedInCLIs.enumerated()), id: \.element) { i, cli in
@@ -164,6 +168,60 @@ extension OnboardingView {
             pick(name)
             withAnimation(pageAnimation) { manualOpen = true }
         }
+    }
+
+    // Copilot has its own brain status command, not an AgentCLI/ACP account route.
+    var copilotSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(GitHubCopilot.providerName).font(.system(.headline)).foregroundStyle(OB.ink)
+                    .obLabel(GitHubCopilot.providerName).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if state.provider == GitHubCopilot.providerName {
+                    Label("Selected", systemImage: "checkmark.circle.fill")
+                        .font(.callout).foregroundStyle(OB.accentText)
+                        .obLabel("GitHub Copilot: selected")
+                } else {
+                    Button("Use GitHub Copilot") { pick(GitHubCopilot.providerName) }
+                        .buttonStyle(OBSecondaryButton())
+                        .disabled(state.copilot.signIn != .signedIn)
+                        .obControl("Use GitHub Copilot", hint: "Uses your Copilot subscription, not an API key. Requires a signed-in Copilot CLI.")
+                }
+            }
+            Text(GitHubCopilot.explainer).font(.callout).foregroundStyle(OB.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Text(state.copilotSummary).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink)
+                    .obLabel(state.copilotSummary)
+                Spacer()
+                Button("Check again") { state.checkGitHubCopilot() }
+                    .buttonStyle(OBTextButton(accent: true))
+                    .disabled(state.copilot.signIn == .checking)
+                    .obControl("Check GitHub Copilot again", hint: "Asks the brain to check Copilot sign-in. Never changes your chosen model.")
+            }
+            if let help = state.copilot.signIn.help {
+                Text(help).font(.callout).foregroundStyle(OB.ink2).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true).obLabel(help)
+            }
+            if state.copilot.signIn == .missing {
+                Link("Install Copilot CLI", destination: GitHubCopilot.installURL)
+                    .font(.callout).foregroundStyle(OB.accentText)
+                    .obControl("Install Copilot CLI", hint: "Opens GitHub's Copilot CLI installation instructions")
+            }
+            if state.provider == GitHubCopilot.providerName {
+                HStack(spacing: 10) {
+                    Text("Model").font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink2)
+                    CopilotModelPicker(state: state)
+                }
+            }
+            Text(GitHubCopilot.privacy).font(.caption).foregroundStyle(OB.ink2)
+                .fixedSize(horizontal: false, vertical: true).obLabel(GitHubCopilot.privacy)
+            Text(dataLine(GitHubCopilot.providerName)).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(OB.line, lineWidth: 1))
+        .onAppear { if !isStatic && state.copilot.signIn == .unchecked { state.checkGitHubCopilot() } }
     }
 
     // MARK: Configure manually

@@ -53,6 +53,16 @@ import Testing
         #expect(ModelChoice.offer(provider: "Local", chatgpt: .missing, keySaved: noKeys) == nil)
     }
 
+    @Test func copilotSelectionDoesNotAskForAKeyOrSwitchToAnotherProvider() {
+        #expect(!ModelChoice.needsRealModel(provider: "GitHub Copilot", keySaved: noKeys))
+        for signIn in [ChatGPTPlan.SignIn.chatgpt, .missing] {
+            #expect(ModelChoice.offer(provider: "GitHub Copilot", chatgpt: signIn, keySaved: noKeys) == nil)
+            #expect(ModelChoice.offer(provider: "GitHub Copilot", chatgpt: signIn, keySaved: { _ in true }) == nil)
+        }
+        #expect(ModelChoice.providerAfterSavingKey(current: "GitHub Copilot", account: "OPENAI_API_KEY") == nil)
+        #expect(ModelChoice.providerAfterChatGPTOff(previous: "GitHub Copilot") == "GitHub Copilot")
+    }
+
     @Test func savingAKeyLeavesTheDemoModel() {
         #expect(ModelChoice.providerAfterSavingKey(current: "Demo", account: "ANTHROPIC_API_KEY") == "Anthropic")
         #expect(ModelChoice.providerAfterSavingKey(current: "Demo", account: "OPENAI_API_KEY") == "OpenAI")

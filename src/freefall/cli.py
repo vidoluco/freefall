@@ -77,6 +77,7 @@ def _key_vendor(spec: str) -> str | None:
         "codex",
         "agy",
         "antigravity",
+        "github-copilot",
         "parakeet",
         "canary",
         "whisper",
@@ -613,6 +614,13 @@ def _port_open(host: str, port: int) -> bool:
         return s.connect_ex((host, port)) == 0
 
 
+def cmd_copilot_status(args) -> int:
+    from .providers.github_copilot import status
+
+    print(asyncio.run(status()))
+    return 0
+
+
 def cmd_doctor(args) -> int:
     cfg = _config_from_args(args)
     print(f"freefall {__version__} doctor\n")
@@ -685,6 +693,15 @@ def cmd_doctor(args) -> int:
     up = _local_up(local)
     if "signed in with ChatGPT" in plan_line:
         up.add("chatgpt")  # the user's ChatGPT plan is a usable model with no key
+    if split_spec(cfg.provider)[0] == "github-copilot":
+        from .providers.github_copilot import status
+
+        copilot = asyncio.run(status())
+        print(f"GitHub Copilot: {copilot}")
+        if copilot == "signed-in":
+            up.add("github-copilot")
+        else:
+            plan_fix = "Install or update GitHub Copilot CLI and run copilot login."
     fixes = doctor_fixes(perms, keys, up, cfg, _host_app(), selection)
     if failed_pings:
         fixes.append(f"Check the ping results above for {', '.join(failed_pings)}. Verify the model name and access.")
@@ -1221,7 +1238,24 @@ def cmd_bench(args) -> int:
 
 # ---------------------------------------------------------------------- models
 def cmd_models(args) -> int:
-    """Public model list of OpenRouter or Vercel AI Gateway, no key sent."""
+    """Public gateway catalogs or the account-specific Copilot CLI catalog."""
+    if args.catalog_vendor == "github-copilot":
+        from .providers.github_copilot import model_choices
+
+        choices = asyncio.run(model_choices())
+        choices["models"] = [m for m in choices["models"] if (not args.vision or m["vision"]) and not args.tools]
+        if args.json:
+            print(json.dumps(choices))
+        elif choices["status"] != "signed-in":
+            print(f"Copilot CLI: {choices['status']}. Check copilot login and model access.", file=sys.stderr)
+        else:
+            print(f"GitHub Copilot CLI: {choices['login'] or 'signed in'}")
+            for model in choices["models"]:
+                print(f"  github-copilot:{model['id']}  {model['name']}")
+            if args.tools:
+                print("Copilot tools are disabled. Use --vision for planner models.")
+        return 0 if choices["status"] == "signed-in" else 1
+
     from . import catalog
 
     cfg = _config_from_args(args)
@@ -1315,6 +1349,10 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--quiet", action="store_true", help="hide mapped OS events")
     r.set_defaults(func=cmd_run)
 
+    sub.add_parser("copilot-status", help="check Copilot CLI sign-in without a model request").set_defaults(
+        func=cmd_copilot_status
+    )
+
     d = sub.add_parser("doctor", help="check permissions, keys and providers")
     common(d)
     d.add_argument("--ping", action="store_true", help="send a tiny request to each provider with a key")
@@ -1323,9 +1361,11 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--stt-language", metavar="CODE", help=STT_LANGUAGE_HELP)
     d.set_defaults(func=cmd_doctor)
 
-    m = sub.add_parser("models", help="list a provider's public models (OpenRouter, Vercel AI Gateway); no key is sent")
+    m = sub.add_parser("models", help="list public gateway models or models available to your Copilot CLI account")
     m.add_argument("--config", help="TOML config path")
-    m.add_argument("--provider", dest="catalog_vendor", required=True, choices=["openrouter", "vercel"])
+    m.add_argument(
+        "--provider", dest="catalog_vendor", required=True, choices=["openrouter", "vercel", "github-copilot"]
+    )
     m.add_argument("--vision", action="store_true", help="only models that take images")
     m.add_argument("--tools", action="store_true", help="only models that call tools")
     m.add_argument("--json", action="store_true", help="machine-readable output (for the app's model picker)")

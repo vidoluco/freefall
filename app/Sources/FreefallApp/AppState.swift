@@ -152,7 +152,12 @@ final class AppState: ObservableObject {
     }
     @Published var brainURL: String { didSet { defaults.set(brainURL, forKey: "brainURL") } }
     @Published var provider: String { didSet { defaults.set(provider, forKey: "provider") } }
-    @Published var model: String { didSet { defaults.set(model, forKey: "model") } }
+    @Published var model: String {
+        didSet {
+            defaults.set(model, forKey: "model")
+            defaults.set(model, forKey: "modelFor.\(provider)")
+        }
+    }
     @Published var driveConsent: Bool { didSet { defaults.set(driveConsent, forKey: "driveConsent"); if !driveConsent && mode == .drive { mode = .background } } }
     /// Ask before sending, deleting, paying or entering credentials (default
     /// on). Off: Freefall never asks. Sent to the brain in session.create.
@@ -331,6 +336,9 @@ final class AppState: ObservableObject {
     @Published var brainNote: String?
     /// "Use my ChatGPT plan": is the user's Codex CLI there and signed in (category only).
     @Published var chatgptSignIn: ChatGPTPlan.SignIn = .unchecked
+    /// The Copilot CLI account and catalog are only held in memory.
+    @Published var copilot = GitHubCopilot.Catalog(signIn: .unchecked)
+    var copilotStatusTool: ([String]) throws -> BrainLaunch.Command = { try BrainProcess.tool($0) }
     /// Onboarding's "Signed in on this Mac": each agent CLI's own status check (category only).
     @Published var agentAccounts: [AgentCLI: AgentAccount] = [:]
     /// The onboarding page a first run left off on (`OnboardingStep.key`), so a
@@ -404,8 +412,9 @@ final class AppState: ObservableObject {
         }
         mode = InputMode(rawValue: d.string(forKey: "mode") ?? "") ?? .background
         brainURL = d.string(forKey: "brainURL") ?? Freefall.defaultBrainURL
-        provider = d.string(forKey: "provider") ?? "OpenAI"
-        model = d.string(forKey: "model") ?? "gpt-6-luna"
+        let savedProvider = d.string(forKey: "provider") ?? "OpenAI"
+        provider = savedProvider
+        model = d.string(forKey: "model") ?? BrainLaunch.provider(named: savedProvider).defaultModel
         driveConsent = d.bool(forKey: "driveConsent")
         confirmRisky = d.object(forKey: "confirmRisky") as? Bool ?? true
         let storedCountdown = d.object(forKey: "countdown") as? Int ?? 3
@@ -600,6 +609,7 @@ final class AppState: ObservableObject {
     // MARK: - Session
 
     private var connectionAttempt = UUID()
+    private var waitingForCopilotModel = false
 
     /// Start the local brain if needed (and allowed), then open the session.
     func connect() {
@@ -615,6 +625,16 @@ final class AppState: ObservableObject {
             status = .off
             needsDisclosure = true
             showDisclosure()
+            return
+        }
+        waitingForCopilotModel = provider == GitHubCopilot.providerName &&
+            (model.isEmpty || (copilot.signIn == .signedIn && selectedCopilotModel == nil))
+        if waitingForCopilotModel {
+            let why = "Choose a GitHub Copilot model in Settings > Models."
+            status = .unreachable(why)
+            brainNote = why
+            failPending(why)
+            endLiveWithoutSession()
             return
         }
         guard let url = BrainLaunch.sessionURL(brainURL) else {
@@ -685,6 +705,7 @@ final class AppState: ObservableObject {
     func brainSettingsChanged() {
         switch BrainLaunch.settingsChange(brainRunning: brain.running, sessionOpen: session != nil) {
         case .nothing:
+            if waitingForCopilotModel { connect() }
             return
         case .reconnect:
             connect()  // re-apply the effective mode (Demo = dry run)
@@ -699,7 +720,12 @@ final class AppState: ObservableObject {
     /// Applies a provider or model change; replaced in tests to count calls.
     lazy var applyBrainSettings: () -> Void = { [unowned self] in self.brainSettingsChanged() }
 
-    /// Onboarding's model cards. On Run onboarding again while connected, the
+    /// Keep a custom model when switching providers, including after relaunch.
+    func savedModel(for name: String) -> String {
+        defaults.string(forKey: "modelFor.\(name)") ?? BrainLaunch.provider(named: name).defaultModel
+    }
+
+    /// Settings and onboarding's model choices. On Run onboarding again while connected, the
     /// running brain and session switch to the new model at once, so frames
     /// never keep going to the old company while the menu bar names the new
     /// one; on a first run nothing is connected yet and nothing else happens.
@@ -707,11 +733,12 @@ final class AppState: ObservableObject {
     func chooseModel(_ name: String) {
         if name == ChatGPTPlan.providerName { setUseChatGPTPlan(true); return }
         guard provider != name else { return }
+        defaults.set(model, forKey: "modelFor.\(provider)")
         if name == "Demo" {
             useDemoModel()
         } else {
             provider = name
-            model = BrainLaunch.provider(named: name).defaultModel
+            model = savedModel(for: name)
         }
         applyBrainSettings()
     }

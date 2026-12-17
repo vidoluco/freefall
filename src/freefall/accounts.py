@@ -12,7 +12,7 @@ Same boundary as the ChatGPT plan provider (providers/chatgpt.py):
   tokens; the CLI keeps its own state. The output is reduced to a category and
   dropped (it can hold an email address or a masked key).
 
-Only a ChatGPT sign-in can be used as a model today (`chatgpt:`). Anthropic's
+Copilot has a separate RPC status probe in providers/github_copilot.py. Anthropic's
 terms do not let other apps route requests through a Claude Free, Pro, Max or
 Ultra plan, so a signed-in Claude Code leads to an Anthropic API key instead.
 An Antigravity sign-in plans through `agy acp` (`agy:`). Kept in step with
@@ -109,17 +109,21 @@ _CONFIG_VARS = ("CLAUDE_CONFIG_DIR",)  # where a CLI keeps its own settings; nev
 
 def find(cli: AgentCLI, env: dict[str, str] | None = None, home: Path | None = None) -> str | None:
     """Absolute path to a trusted `cli.binary`, or None. Looks only; never installs."""
+    if cli.id == "codex":
+        return chatgpt.find_codex(None, env=env, home=home)
+    return find_binary(cli.binary, env, home)
+
+
+def find_binary(binary: str, env: dict[str, str] | None = None, home: Path | None = None) -> str | None:
     if chatgpt.ownership_issue():
         return None
     env = os.environ if env is None else env
-    if cli.id == "codex":
-        return chatgpt.find_codex(None, env=env, home=home)
     seen: set[str] = set()
     for folder in [*chatgpt._candidate_dirs(home or Path.home()), *chatgpt._path_dirs(env)]:
         if folder in seen or not chatgpt._safe_owner(Path(folder)):
             continue
         seen.add(folder)
-        found = chatgpt.trusted_executable(os.path.join(folder, cli.binary))
+        found = chatgpt.trusted_executable(os.path.join(folder, binary))
         if found:
             return found
     return None

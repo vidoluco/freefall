@@ -16,6 +16,21 @@ import Testing
         #expect(BrainLaunch.provider(named: "Demo").keyAccount == nil)
     }
 
+    @Test func copilotUsesItsOwnProviderAndNeedsNoAPIKey() {
+        let provider = BrainLaunch.provider(named: "GitHub Copilot")
+        #expect(provider.name == "GitHub Copilot" && provider.vendor == "github-copilot")
+        #expect(provider.keyAccount == nil && !provider.scripted)
+        #expect(provider.defaultModel.isEmpty)
+        #expect(BrainLaunch.spec(provider: "github copilot", model: " claude-sonnet-4 \n")
+            == "github-copilot:claude-sonnet-4")
+        // An OpenAI model selected through Copilot does not request an OpenAI planner key.
+        // OpenAI speech/safety and the separate Live model still use their usual keys.
+        #expect(BrainLaunch.brainKeyAccounts(provider: provider.name, liveProvider: "gemini-live:x")
+            == ["GEMINI_API_KEY", "OPENAI_API_KEY"])
+        #expect(BrainLaunch.effectiveMode(requested: .drive, provider: provider.name, driveConsent: true) == .drive)
+        #expect(BrainLaunch.effectiveMode(requested: .drive, provider: provider.name, driveConsent: false) == .background)
+    }
+
     @Test func brainGetsTheSelectedProvidersKeyNotEveryKey() {
         #expect(BrainLaunch.brainKeyAccounts(provider: "OpenRouter", liveProvider: "gemini-live:gemini-4-live")
             == ["OPENROUTER_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"])
@@ -133,6 +148,21 @@ import Testing
         // Without it, the source-build order is unchanged and not marked bundled.
         let venv = try command(.init(python: "/x/.venv/bin/python", root: "/x"), files: ["/x/.venv/bin/python", "/x/pyproject.toml"])
         #expect(venv.executable == "/x/.venv/bin/python" && !venv.bundled && venv.arguments.first == "-m")
+    }
+
+    @Test func copilotSelectionStartsTheBrainWithTheSelectedModel() throws {
+        let bundled = BrainLaunch.bundledPython(bundlePath: app)
+        for python in [bundled, "/x/.venv/bin/python"] {
+            let command = try BrainLaunch.command(
+                install: .init(python: "/x/.venv/bin/python"), bundlePath: app, uvCandidates: [],
+                host: "127.0.0.1", port: 8765,
+                providerSpec: BrainLaunch.spec(provider: "GitHub Copilot", model: "claude-sonnet-4"),
+                exists: { $0 == python })
+            #expect(command.executable == python)
+            #expect(command.arguments == (python == bundled ? BrainLaunch.bundledFlags : [])
+                + ["-m", "freefall.cli", "serve", "--host", "127.0.0.1", "--port", "8765",
+                   "--provider", "github-copilot:claude-sonnet-4"])
+        }
     }
 
     @Test func aDamagedBundledBrainAsksForAFreshDownload() {

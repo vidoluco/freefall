@@ -10,19 +10,20 @@ extension AppState {
 
     func setUseChatGPTPlan(_ on: Bool) {
         guard on != useChatGPTPlan else { return }
+        defaults.set(model, forKey: "modelFor.\(provider)")
         if on {
             defaults.set(provider, forKey: "providerBeforeChatGPT")
             defaults.set(model, forKey: "modelBeforeChatGPT")
             provider = ChatGPTPlan.providerName
-            model = BrainLaunch.provider(named: provider).defaultModel
+            model = savedModel(for: provider)
         } else {
             // Never back to the Demo model: the user already chose a real one.
             let before = defaults.string(forKey: "providerBeforeChatGPT")
             provider = ModelChoice.providerAfterChatGPTOff(previous: before)
             model = (provider == before ? defaults.string(forKey: "modelBeforeChatGPT") : nil)
-                ?? BrainLaunch.provider(named: provider).defaultModel
+                ?? savedModel(for: provider)
         }
-        brainSettingsChanged()
+        applyBrainSettings()
     }
 
     /// What the popover offers while the selected model cannot do real work
@@ -38,13 +39,7 @@ extension AppState {
     @discardableResult
     func acceptModelOffer() -> Bool {
         guard let name = modelOffer?.provider else { return false }
-        if name == ChatGPTPlan.providerName {
-            setUseChatGPTPlan(true)
-        } else {
-            provider = name
-            model = BrainLaunch.provider(named: name).defaultModel
-            brainSettingsChanged()
-        }
+        chooseModel(name)
         if session == nil { connect() }
         return true
     }
@@ -55,7 +50,7 @@ extension AppState {
         AppState.keyPresence.clear()
         if let name = ModelChoice.providerAfterSavingKey(current: provider, account: account) {
             provider = name
-            model = BrainLaunch.provider(named: name).defaultModel
+            model = savedModel(for: name)
         }
         brainSettingsChanged()
     }

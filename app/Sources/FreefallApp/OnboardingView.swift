@@ -135,6 +135,7 @@ struct OnboardingView: View {
 
     var primaryEnabled: Bool {
         switch flow.step {
+        case .agent where state.provider == GitHubCopilot.providerName: return state.selectedCopilotModel != nil
         case .share: return !(state.captureMode == .app && state.sharedApp == nil)
         case .practice: return flow.canFinish(facts)
         default: return true
@@ -264,7 +265,7 @@ struct OnboardingView: View {
             if let note = footerNote {
                 Text(note).font(.system(.callout, weight: .medium)).foregroundStyle(OB.ink2)
             }
-            if flow.canSkip {
+            if flow.canSkip && !(flow.step == .agent && !primaryEnabled) {
                 Button("Skip") { move { $0.skip(facts) } }
                     .buttonStyle(OBTextButton())
                     .obControl("Skip", hint: skipHint)

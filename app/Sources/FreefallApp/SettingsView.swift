@@ -170,20 +170,25 @@ struct SettingsView: View {
                         .font(T.callout).foregroundStyle(P.ink2)
                 }
             }
-            LabeledContent("Provider and model") {
-                HStack {
-                    Picker("", selection: Binding(get: { state.provider }, set: { name in
-                        state.provider = name
-                        state.model = BrainLaunch.provider(named: name).defaultModel
-                        state.brainSettingsChanged()
-                    })) {
-                        ForEach(BrainLaunch.providers, id: \.name) { Text($0.name).tag($0.name) }
-                    }.labelsHidden().frame(width: 110)
-                    TextField("", text: $state.model).font(T.mono).textFieldStyle(.roundedBorder).frame(width: 130)
-                        .onSubmit { state.brainSettingsChanged() }
+            Picker("Provider", selection: Binding(get: { state.provider }, set: { state.chooseModel($0) })) {
+                ForEach(BrainLaunch.providers, id: \.name) { Text($0.name).tag($0.name) }
+            }
+            LabeledContent("Model") {
+                if state.provider == GitHubCopilot.providerName {
+                    CopilotModelPicker(state: state)
+                } else {
+                    TextField("Model", text: $state.model).labelsHidden().font(T.mono).textFieldStyle(.roundedBorder).frame(width: 230)
+                        .accessibilityLabel("Model name")
+                        .onSubmit { state.applyBrainSettings() }
                 }
             }
-            ChatGPTPlanRow(state: state)
+            if state.provider == GitHubCopilot.providerName {
+                GitHubCopilotRow(state: state)
+                ChatGPTPlanRow(state: state)
+            } else {
+                ChatGPTPlanRow(state: state)
+                GitHubCopilotRow(state: state)
+            }
         }
     }
 
