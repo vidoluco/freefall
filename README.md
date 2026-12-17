@@ -3,7 +3,7 @@
 >
 > The DMG and one-line installer below are upstream builds and do **not** include this. Build from source: `git clone https://github.com/vidoluco/freefall && cd freefall && make app`. Sign in first with `agy login` or `copilot login`, then pick the provider in the app, or use `--provider agy:` / `--provider github-copilot:<model>`.
 >
-> Known limits: `agy:high` can exceed the 90 s turn timeout, and `github-copilot:gpt-6-luna` sometimes writes malformed command lines.
+> Known limits: `agy:high` can exceed the 90 s turn timeout, `github-copilot:gpt-6-luna` sometimes writes malformed command lines, and in one of 13 live runs with `github-copilot:claude-haiku-5.5` a button was pressed twice (cause not identified).
 
 <h1 align="center">
   <picture>
