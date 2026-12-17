@@ -1,3 +1,10 @@
+> [!NOTE]
+> **This is a fork** of [walidboulanouar/freefall](https://github.com/walidboulanouar/freefall) that lets Freefall plan with an **Antigravity** or **GitHub Copilot** plan, no API key. It merges two upstream pull requests that are not merged there yet ([#1267](https://github.com/walidboulanouar/freefall/pull/1267) and [#896](https://github.com/walidboulanouar/freefall/pull/896), with their authors' commits) and adds fixes found in live testing: Copilot CLI protocol v4, replies split or repeated across several messages, and the `agy` thinking levels.
+>
+> The DMG and one-line installer below are upstream builds and do **not** include this. Build from source: `git clone https://github.com/vidoluco/freefall && cd freefall && make app`. Sign in first with `agy login` or `copilot login`, then pick the provider in the app, or use `--provider agy:` / `--provider github-copilot:<model>`.
+>
+> Known limits: `agy:high` can exceed the 90 s turn timeout, and `github-copilot:gpt-6-luna` sometimes writes malformed command lines.
+
 <h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/freefall-logo-dark.png">
@@ -358,7 +365,7 @@ Run `freefall serve` with the app connected and the MCP server drives the app th
 
 Freefall uses the local **Copilot CLI** sign-in, not your Git author or the active `gh` account. Check the displayed login before sending screenshots. After switching accounts in Copilot CLI, click **Check again** to refresh the model list. Freefall keeps your selection but never substitutes another model if it becomes unavailable.
 
-`freefall copilot-status` checks sign-in. `freefall models --provider github-copilot --vision` lists the account and eligible model IDs without sending a prompt or screenshot. Use one of the listed specs with `freefall run --provider github-copilot:<model> --decider local --text "Open Safari"`. This uses Copilot requests on your plan, not GitHub Models or an API key. If the check reports `unknown`, update Copilot CLI (native stdio protocol v3 required).
+`freefall copilot-status` checks sign-in. `freefall models --provider github-copilot --vision` lists the account and eligible model IDs without sending a prompt or screenshot. Use one of the listed specs with `freefall run --provider github-copilot:<model> --decider local --text "Open Safari"`. This uses Copilot requests on your plan, not GitHub Models or an API key. If the check reports `unknown`, update Copilot CLI (native stdio protocol v3 or v4 required).
 
 Freefall starts a fresh Copilot CLI for each turn and checks that its tool list is empty before sending your task and screenshots. The CLI receives images inline and uses a temporary session directory, removed when the turn ends. Freefall disables the cross-session store and does not read the CLI’s credentials. GitHub’s service retention and your organization’s policies still apply.
 

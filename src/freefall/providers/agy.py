@@ -53,7 +53,10 @@ class AcpClient:
         self._reader = asyncio.create_task(self._read_loop())
         await self.request(
             "initialize",
-            {"protocolVersion": 1, "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}},
+            {
+                "protocolVersion": 1,
+                "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False},
+            },
             timeout=30,
         )
 
@@ -185,7 +188,10 @@ def build_prompt(messages: Sequence[Message], images: Sequence[Frame]) -> list[d
     else:
         text = "\n\n".join(f"[{m.role}]\n{m.content}" for m in convo)
     blocks: list[dict] = [
-        {"type": "text", "text": PREAMBLE + system + "\n\n" + (text or "Look at the screen and choose the next commands.")}
+        {
+            "type": "text",
+            "text": PREAMBLE + system + "\n\n" + (text or "Look at the screen and choose the next commands."),
+        }
     ]
     blocks += [{"type": "image", "mimeType": "image/jpeg", "data": f.b64()} for f in images]
     return blocks

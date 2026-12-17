@@ -1,4 +1,4 @@
-"""GitHub Copilot CLI's native stdio protocol v3. One isolated process per turn."""
+"""GitHub Copilot CLI's native stdio protocol (v3 and v4). One isolated process per turn."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from ..config import Config
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
 from .chatgpt import child_env
 
+PROTOCOL_VERSIONS = (3, 4)  # CLI 1.0.128 answers 4
 _PROTOCOL_ERROR = "Invalid GitHub Copilot CLI response. Update Copilot CLI and check copilot login."
 
 
@@ -69,8 +70,8 @@ class _RPC:
 
     async def account(self) -> str | None:
         """None means signed out. Some hosts authenticate without returning a login."""
-        if (await self.request("connect")).get("protocolVersion") != 3:
-            raise ProviderError("GitHub Copilot CLI must support stdio protocol v3.")
+        if (await self.request("connect")).get("protocolVersion") not in PROTOCOL_VERSIONS:
+            raise ProviderError("GitHub Copilot CLI must support stdio protocol v3 or v4.")
         auth = await self.request("auth.getStatus")
         if not isinstance(auth.get("isAuthenticated"), bool):
             raise ProviderError(_PROTOCOL_ERROR)
@@ -114,6 +115,16 @@ def _event(msg: dict) -> tuple[str, dict]:
     if event.get("agentId") or data.get("parentToolCallId"):
         return "", {}
     return kind, data
+
+
+def _continuation(sent: str, message: str) -> str:
+    """What a further message adds to the reply: nothing when it starts with a line
+    already handed on (a repeat, which must not click twice), else all of it, on a
+    new line."""
+    lines = [line.strip() for line in message.splitlines() if line.strip()]
+    if not lines or lines[0] in {line.strip() for line in sent.splitlines()}:
+        return ""
+    return message if not sent or sent.endswith("\n") else "\n" + message
 
 
 @asynccontextmanager
@@ -273,8 +284,10 @@ class CopilotProvider:
                         prompt=prompt,
                         attachments=[{"type": "blob", "mimeType": frame.mime, "data": frame.b64()} for frame in images],
                     )
-                # The acknowledgement can follow the first events. Never replay the final message after deltas.
-                message_id = None
+                # The acknowledgement can follow the first events. The first message streams;
+                # any later one is read whole. GPT models split a reply over several messages,
+                # and also send the same lines again: see _continuation.
+                first_id, sent = None, ""
                 while True:
                     async with asyncio.timeout_at(deadline):
                         msg = await rpc.read()
@@ -282,20 +295,22 @@ class CopilotProvider:
                     if not kind or msg["params"]["sessionId"] != sid:
                         continue
                     if kind == "session.idle":
-                        if message_id is None:
+                        if first_id is None:
                             raise ProviderError("GitHub Copilot returned no text.")
                         return
                     if kind not in ("assistant.message_delta", "assistant.message"):
                         continue
-                    if message_id is not None and data["messageId"] != message_id:
-                        raise ProviderError("Copilot started a second response. Stopping to avoid duplicate actions.")
-                    if kind == "assistant.message" and message_id is not None:
-                        continue
-                    text = data["deltaContent" if kind == "assistant.message_delta" else "content"]
+                    whole = kind == "assistant.message"
+                    text = data["content" if whole else "deltaContent"]
                     if not isinstance(text, str) or not isinstance(data["messageId"], str):
                         raise ProviderError(_PROTOCOL_ERROR)
+                    if whole:
+                        text = "" if data["messageId"] == first_id else _continuation(sent, text)
+                    elif first_id not in (None, data["messageId"]):
+                        continue
                     if text:
-                        message_id = data["messageId"]
+                        first_id = first_id or data["messageId"]
+                        sent += text
                         self.timing.mark_token()
                         yield text
         except TimeoutError:

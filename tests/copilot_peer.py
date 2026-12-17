@@ -26,7 +26,7 @@ def main(mode, log):
             dict(model, id="vision-2", name="Vision Two"),
         ]
     responses = {
-        "connect": {"protocolVersion": 2 if mode == "old" else 3},
+        "connect": {"protocolVersion": {"old": 2, "v4": 4}.get(mode, 3)},
         "auth.getStatus": {
             "isAuthenticated": mode != "signed-out",
             "login": "example_user",
@@ -66,7 +66,15 @@ def main(mode, log):
             time.sleep(30)
         write(id=req["id"], result={"messageId": "u"})
         event("assistant.message_delta", messageId="a", deltaContent='"Safari"\n')
+        if mode == "split":  # GPT models: the rest of the reply as another message
+            event("assistant.message_delta", messageId="b", deltaContent="done")
+        if mode == "repeat":  # GPT models: the same reply again, streamed and whole
+            event("assistant.message_delta", messageId="b", deltaContent='open "Safari"\n')
         event("assistant.message", messageId="a", content='open "Safari"\n')
+        if mode == "split":
+            event("assistant.message", messageId="b", content="done\n")
+        if mode == "repeat":
+            event("assistant.message", messageId="b", content='open "Safari"\n')
         event("session.idle")
 
 

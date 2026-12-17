@@ -139,3 +139,17 @@ def test_cancel_during_stream_reaps_runtime_and_removes_session(runtime):
         assert not os.path.exists(calls()["session.create"]["configDir"])
 
     asyncio.run(cancel())
+
+
+@pytest.mark.parametrize("mode", ["v4", "repeat"])
+def test_protocol_v4_and_repeated_replies_run_once(runtime, mode):
+    configure, _, processes = runtime
+    configure(mode)
+    assert asyncio.run(collect(get_provider("github-copilot:vision"))) == ["open ", '"Safari"\n']
+    assert processes[0].returncode is not None
+
+
+def test_a_reply_split_over_two_messages_keeps_both(runtime):
+    configure, _, _ = runtime
+    configure("split")
+    assert asyncio.run(collect(get_provider("github-copilot:vision"))) == ["open ", '"Safari"\n', "done\n"]
